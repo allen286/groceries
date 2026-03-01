@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.6; margin: 40px; color: #333; }
+h1 { color: #1E3A8A; border-bottom: 3px solid #3B82F6; padding-bottom: 10px; font-size: 28px; }
+h2 { color: #3B82F6; margin-top: 30px; font-size: 22px; border-left: 4px solid #3B82F6; padding-left: 15px; }
+h3 { color: #6B7280; font-size: 18px; margin-top: 25px; }
+table { border-collapse: collapse; width: 100%; margin: 20px 0; }
+th, td { border: 1px solid #D1D5DB; padding: 12px; text-align: left; }
+th { background-color: #F3F4F6; font-weight: bold; }
+code { background-color: #F3F4F6; padding: 2px 6px; border-radius: 3px; font-family: "Courier New", monospace; font-size: 14px; }
+pre { background-color: #1F2937; color: #E5E7EB; padding: 15px; border-radius: 5px; overflow-x: auto; margin: 15px 0; }
+pre code { background-color: transparent; padding: 0; color: #E5E7EB; }
+tr:nth-child(even) { background-color: #F9FAFB; }
+</style>
+</head>
+<body>
+<h1>OpenClaw 原理与架构解析</h1>
+
+<h2>一、OpenClaw 是什么？</h2>
+<p><strong>OpenClaw 是一个自托管的多通道 AI Agent 网关</strong>，核心功能是：</p>
+<pre><code>聊天应用 → Gateway → AI Agent</code></pre>
+
+<h3>核心价值</h3>
+<ul>
+<li><strong>自托管</strong>：运行在你自己的设备上，数据完全掌控</li>
+<li><strong>多通道</strong>：一个 Gateway 同时支持 WhatsApp、Telegram、Discord、iMessage 等</li>
+<li><strong>Agent 原生</strong>：专为 AI Agent 设计，支持工具调用、会话、记忆、多 Agent 路由</li>
+</ul>
+
+<h2>二、整体架构</h2>
+<pre>
+┌─────────────────────────────────────────────────────────┐
+│                     聊天应用层                            │
+│  WhatsApp │ Telegram │ Discord │ iMessage │ Webchat    │
+└─────────────────────┬───────────────────────────────────┘
+                      │
+                      ▼
+┌─────────────────────────────────────────────────────────┐
+│                   Gateway (核心网关)                     │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐   │
+│  │ WebSocket│ │ HTTP API │ │  路由    │ │ 会话管理 │   │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────┘   │
+└─────────────────────┬───────────────────────────────────┘
+                      │
+                      ▼
+┌─────────────────────────────────────────────────────────┐
+│                    AI Agent 层                           │
+│         Pi Agent / Claude / GPT / 自定义 Agent          │
+└─────────────────────────────────────────────────────────┘
+</pre>
+
+<h2>三、技术栈</h2>
+
+<h3>1. 运行时与语言</h3>
+<table>
+<tr><th>技术</th><th>用途</th></tr>
+<tr><td>Node.js 22+</td><td>运行时环境</td></tr>
+<tr><td>TypeScript</td><td>主要开发语言</td></tr>
+<tr><td>ES Modules</td><td>模块系统</td></tr>
+</table>
+
+<h3>2. 通信层</h3>
+<table>
+<tr><th>技术</th><th>用途</th></tr>
+<tr><td>Express 5</td><td>HTTP 服务器</td></tr>
+<tr><td>ws</td><td>WebSocket 通信</td></tr>
+<tr><td>undici</td><td>HTTP 客户端</td></tr>
+</table>
+
+<h3>3. 多通道集成</h3>
+<table>
+<tr><th>技术</th><th>用途</th></tr>
+<tr><td>@whiskeysockets/baileys</td><td>WhatsApp 连接</td></tr>
+<tr><td>grammy</td><td>Telegram Bot</td></tr>
+<tr><td>@discordjs/voice</td><td>Discord 语音</td></tr>
+<tr><td>@slack/bolt</td><td>Slack 集成</td></tr>
+<tr><td>@line/bot-sdk</td><td>Line 集成</td></tr>
+<tr><td>@larksuiteoapi/node-sdk</td><td>飞书集成</td></tr>
+</table>
+
+<h3>4. AI Agent 核心</h3>
+<table>
+<tr><th>技术</th><th>用途</th></tr>
+<tr><td>@mariozechner/pi-agent-core</td><td>Pi Agent 核心</td></tr>
+<tr><td>@mariozechner/pi-ai</td><td>AI 接口</td></tr>
+<tr><td>@mariozechner/pi-coding-agent</td><td>编程 Agent</td></tr>
+<tr><td>@agentclientprotocol/sdk</td><td>Agent 协议</td></tr>
+</table>
+
+<h3>5. 工具与功能</h3>
+<table>
+<tr><th>技术</th><th>用途</th></tr>
+<tr><td>playwright-core</td><td>浏览器自动化</td></tr>
+<tr><td>sharp</td><td>图像处理</td></tr>
+<tr><td>@mozilla/readability</td><td>网页内容提取</td></tr>
+<tr><td>pdfjs-dist</td><td>PDF 解析</td></tr>
+<tr><td>sqlite-vec</td><td>向量数据库（记忆）</td></tr>
+<tr><td>croner</td><td>定时任务</td></tr>
+</table>
+
+<h2>四、核心模块架构</h2>
+<pre>
+openclaw/
+├── openclaw.mjs          # CLI 入口
+├── dist/                 # 编译后的代码
+│   ├── index.js          # 主入口
+│   ├── plugin-sdk/       # 插件 SDK
+│   └── *.js              # 各模块
+├── docs/                 # 文档
+├── skills/               # Agent 技能
+├── extensions/           # 扩展插件
+└── apps/                 # 移动应用
+    ├── macos/            # macOS 应用
+    ├── ios/              # iOS 应用
+    └── android/          # Android 应用
+</pre>
+
+<h3>关键模块</h3>
+<ol>
+<li><strong>Gateway（网关）</strong> - 核心服务：WebSocket 服务器、HTTP API（OpenAI 兼容）、会话管理、路由分发</li>
+<li><strong>Channel Plugins（通道插件）</strong> - 各平台连接器：每个聊天平台一个插件、统一的消息格式转换</li>
+<li><strong>Agent Runtime（运行时）</strong> - Agent 执行环境：Pi Agent RPC 模式、工具调用、会话持久化</li>
+<li><strong>Plugin SDK</strong> - 插件开发套件</li>
+</ol>
+
+<h2>五、运行原理</h2>
+
+<h3>1. 启动流程</h3>
+<pre>
+1. openclaw gateway --port 18789
+2. 加载配置 (~/.openclaw/openclaw.json)
+3. 启动 WebSocket + HTTP 服务器
+4. 初始化通道连接（WhatsApp/Telegram...）
+5. 等待客户端连接
+</pre>
+
+<h3>2. 消息处理流程</h3>
+<pre>
+用户发送消息
+    │
+    ▼
+通道插件接收（如 WhatsApp）
+    │
+    ▼
+转换为统一 Message 格式
+    │
+    ▼
+Gateway 路由（查找会话）
+    │
+    ▼
+Agent 处理（调用 AI + 工具）
+    │
+    ▼
+返回响应 → 通道插件发送
+</pre>
+
+<h3>3. WebSocket 协议</h3>
+<pre><code>// 客户端连接
+{ type: "connect", token: "..." }
+
+// Gateway 响应
+{ type: "hello-ok", presence: {...}, health: {...} }
+
+// 请求-响应
+{ type: "req", method: "agent.run", params: {...} }
+{ type: "res", status: "ok", result: {...} }
+
+// 事件流
+{ type: "agent", event: "message", content: "..." }</code></pre>
+
+<h2>六、关键技术实现</h2>
+
+<h3>1. 多通道统一</h3>
+<p>通过 <strong>ChannelPlugin</strong> 接口统一不同平台：</p>
+<pre><code>interface ChannelPlugin {
+  name: string;
+  connect(): Promise&lt;void&gt;;
+  sendMessage(to: string, content: MessageContent): Promise&lt;void&gt;;
+  onMessage(callback: (msg: Message) =&gt; void): void;
+}</code></pre>
+
+<h3>2. 会话管理</h3>
+<pre><code>interface Session {
+  sessionId: string;
+  provider: string;  // whatsapp, telegram...
+  chatType: 'direct' | 'group';
+  messages: Message[];
+  context: AgentContext;
+}</code></pre>
+
+<h3>3. Agent 记忆（向量存储）</h3>
+<p>使用 <code>sqlite-vec</code> 实现本地向量数据库：</p>
+<ul>
+<li>存储对话历史嵌入</li>
+<li>语义搜索相关记忆</li>
+<li>支持 MEMORY.md 持久化</li>
+</ul>
+
+<h2>七、安全机制</h2>
+<table>
+<tr><th>机制</th><th>说明</th></tr>
+<tr><td>认证</td><td>Gateway Token / Password</td></tr>
+<tr><td>访问控制</td><td>allowFrom 白名单</td></tr>
+<tr><td>群聊规则</td><td>requireMention 必须提及</td></tr>
+<tr><td>本地绑定</td><td>默认 loopback，远程需配置</td></tr>
+</table>
+
+<h2>八、总结</h2>
+<p>OpenClaw 是一个精心设计的多通道 AI Agent 网关：</p>
+<table>
+<tr><th>特点</th><th>说明</th></tr>
+<tr><td>架构</td><td>Gateway 作为中心枢纽，插件化扩展</td></tr>
+<tr><td>扩展性</td><td>ChannelPlugin + Skill 系统</td></tr>
+<tr><td>Agent</td><td>基于 Pi Agent，支持多模型</td></tr>
+<tr><td>安全</td><td>自托管 + 多层访问控制</td></tr>
+<tr><td>多端</td><td>iOS/Android/macOS/Web 全支持</td></tr>
+</table>
+
+<p><strong>核心价值</strong>：让你从任何聊天应用访问 AI Agent，数据完全自控！</p>
+
+<h2>九、相关资源</h2>
+<ul>
+<li>官网：https://openclaw.ai</li>
+<li>文档：https://docs.openclaw.ai</li>
+<li>GitHub：https://github.com/openclaw/openclaw</li>
+<li>社区：https://discord.com/invite/clawd</li>
+</ul>
+
+<hr>
+<p><em>文档生成时间：2026 年 3 月 1 日</em></p>
+</body>
+</html>
